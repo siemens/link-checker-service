@@ -146,6 +146,22 @@ func TestCheckerSequenceMatters(t *testing.T) {
 	assert.Equal(t, checkerPluginAlwaysBad, res.CheckerTrace[0].Name)
 }
 
+func TestDefaultBrowserUserAgentIsCurrent(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.UserAgent(), "Chrome/158.") {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer ts.Close()
+
+	setUpViperTestConfiguration()
+	res := NewURLCheckerClient().CheckURL(context.Background(), ts.URL)
+
+	assert.Equal(t, http.StatusOK, res.Code, "the browser fallback must send a current Chrome user agent")
+}
+
 func TestResponseTimeout(t *testing.T) {
 	// Create a local test server that delays for 3 seconds
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
