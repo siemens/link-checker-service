@@ -51,27 +51,38 @@ var serveCmd = &cobra.Command{
 }
 
 func fetchConfig() {
-	if corsOrigins == nil {
-		if co := viper.GetStringSlice("corsOrigins"); co != nil {
-			corsOrigins = co
-		}
-	}
-	if IPRateLimit == "" {
-		IPRateLimit = viper.GetString("IPRateLimit")
-	}
-
+	fetchCORSOrigins()
+	fetchIPRateLimit()
 	if viper.GetBool(useJWTValidationKey) {
 		fetchJWTValidationConfig()
 	}
-
 	maxURLsInRequest = viper.GetUint(maxURLsInRequestKey)
+	fetchDomainBlacklistGlobs()
+}
 
-	if viper.Get(domainBlacklistGlobsKey) != nil {
-		g := viper.GetStringSlice(domainBlacklistGlobsKey)
-		// empty string slice config creates a single slice with a "[]" -> fix
-		if g != nil && (len(g) != 1 || g[0] != "[]") {
-			domainBlacklistGlobs = viper.GetStringSlice(domainBlacklistGlobsKey)
-		}
+func fetchCORSOrigins() {
+	if corsOrigins != nil {
+		return
+	}
+	if co := viper.GetStringSlice("corsOrigins"); co != nil {
+		corsOrigins = co
+	}
+}
+
+func fetchIPRateLimit() {
+	if IPRateLimit == "" {
+		IPRateLimit = viper.GetString("IPRateLimit")
+	}
+}
+
+func fetchDomainBlacklistGlobs() {
+	if viper.Get(domainBlacklistGlobsKey) == nil {
+		return
+	}
+	g := viper.GetStringSlice(domainBlacklistGlobsKey)
+	// empty string slice config creates a single slice with a "[]" -> fix
+	if g != nil && (len(g) != 1 || g[0] != "[]") {
+		domainBlacklistGlobs = g
 	}
 }
 
