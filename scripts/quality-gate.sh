@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-GOLANGCI=(go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.2)
+GOLANGCI=(go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0)
 
 RED=$'\033[31m'; GREEN=$'\033[32m'; BOLD=$'\033[1m'; RESET=$'\033[0m'
 section() { printf '\n%s\n' "${BOLD}==> $*${RESET}"; }
