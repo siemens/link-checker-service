@@ -353,6 +353,29 @@ func TestAbortedRequestDoesNotLeakCheckerGoroutines(t *testing.T) {
 	}, 2*time.Second, 10*time.Millisecond, "workers of an aborted request must exit")
 }
 
+func TestInvalidURLsAreSkipped(t *testing.T) {
+	setUpViperTestConfiguration()
+	testServer := server.NewServerWithOptions(&server.Options{})
+	router := testServer.Detail()
+
+	request := `{"urls":[
+		{"url":"ftp://example.com/file","context":"ftp"},
+		{"url":"example.com","context":"no-scheme"},
+		{"url":"https://","context":"no-host"}
+	]}`
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("POST", endpoint, strings.NewReader(request))
+	router.ServeHTTP(w, req)
+	assert.Equal(t, http.StatusOK, w.Code)
+
+	response := unmarshalCheckURLsResponse(t, w)
+	assert.Len(t, response.Urls, 3)
+	for _, result := range response.Urls {
+		assert.Equal(t, "skipped", result.Status, result.URL)
+		assert.Contains(t, result.Error, "invalid url", result.URL)
+	}
+}
+
 func TestBadRequests(t *testing.T) {
 	setUpViperTestConfiguration()
 	testServer := server.NewServer()

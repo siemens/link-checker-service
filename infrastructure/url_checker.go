@@ -444,6 +444,16 @@ func checkerTraceEntry(checker URLCheckerPlugin, res *URLCheckResult, elapsed ti
 
 // CheckURL checks a single URL
 func (c *URLCheckerClient) CheckURL(ctx context.Context, url string) *URLCheckResult {
+	if err := ValidateURL(url); err != nil {
+		return &URLCheckResult{
+			Status:                Skipped,
+			Code:                  CustomHTTPErrorCode,
+			Error:                 err,
+			FetchedAtEpochSeconds: time.Now().Unix(),
+			BodyPatternsFound:     []string{},
+		}
+	}
+
 	var lastRes *URLCheckResult
 	var checkerTrace []URLCheckerPluginTrace
 	start := time.Now()

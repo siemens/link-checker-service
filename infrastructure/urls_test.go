@@ -29,3 +29,14 @@ func TestDomainOf(t *testing.T) {
 	assert.Equal(t, "example.com", DomainOf("https://EXAMPLE.com/123"), "host names are case-insensitive")
 	assert.Equal(t, "example.com", DomainOf("https://example.com.:443/123"), "a trailing dot is part of the absolute form, not the host")
 }
+
+func TestValidateURL(t *testing.T) {
+	assert.NoError(t, ValidateURL("https://example.com/path"))
+	assert.NoError(t, ValidateURL("http://127.0.0.1:8080/a?b=c"))
+	assert.NoError(t, ValidateURL("HTTP://Example.COM/x"), "schemes are case-insensitive")
+
+	assert.Error(t, ValidateURL("example.com"), "a url without scheme is not checkable")
+	assert.Error(t, ValidateURL("ftp://example.com/file"), "only http and https are checkable")
+	assert.Error(t, ValidateURL("https://"), "a url without host is not checkable")
+	assert.Error(t, ValidateURL(""))
+}

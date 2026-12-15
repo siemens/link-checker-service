@@ -7,6 +7,7 @@
 package infrastructure
 
 import (
+	"fmt"
 	"net"
 	"net/url"
 	"strings"
@@ -16,6 +17,21 @@ import (
 
 const badUrlPlaceholder = "<bad url>"
 const noDomainPlaceholder = "<no domain or protocol>"
+
+// ValidateURL returns nil when the URL is an absolute http or https URL with a host.
+func ValidateURL(input string) error {
+	u, err := url.Parse(input)
+	if err != nil {
+		return fmt.Errorf("invalid url: %w", err)
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return fmt.Errorf("invalid url: unsupported scheme %q", u.Scheme)
+	}
+	if u.Hostname() == "" {
+		return fmt.Errorf("invalid url: missing host")
+	}
+	return nil
+}
 
 // DomainOf returns either the domain name or a placeholder in case of a parse error
 func DomainOf(input string) string {
