@@ -14,7 +14,7 @@ IFS=$'\n\t'
 # Environment:
 #   GREMLINS_DRY_RUN=1               list mutants without running tests
 #   GREMLINS_INTEGRATION=1           run the whole test suite for each mutant (-i)
-#   GREMLINS_TIMEOUT_COEFFICIENT=N   timeout multiplier (default 10; low values
+#   GREMLINS_TIMEOUT_COEFFICIENT=N   timeout multiplier (default 20; low values
 #                                    count test-binary build time as a timeout)
 #   GREMLINS_THRESHOLD_EFFICACY=PCT  fail below this test efficacy (KILLED/(KILLED+LIVED))
 #   GREMLINS_THRESHOLD_MCOVER=PCT    fail below this mutant coverage
@@ -27,6 +27,12 @@ IFS=$'\n\t'
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)
 REPO_ROOT=$(cd -- "${SCRIPT_DIR}/.." &>/dev/null && pwd)
 cd "${REPO_ROOT}"
+
+# Go may serve cached test results for the coverage run, which under-measures
+# the baseline and makes gremlins' per-mutant timeout too short.
+if [[ "${GOFLAGS:-}" != *"-count=1"* ]]; then
+  export GOFLAGS="${GOFLAGS:+${GOFLAGS} }-count=1"
+fi
 
 if ! command -v gremlins >/dev/null 2>&1; then
   if [[ "${GREMLINS_BOOTSTRAP:-1}" == "1" ]]; then
@@ -45,7 +51,7 @@ if [[ $# -gt 0 ]]; then
   shift
 fi
 
-args=(unleash "${target}" --timeout-coefficient "${GREMLINS_TIMEOUT_COEFFICIENT:-10}")
+args=(unleash "${target}" --timeout-coefficient "${GREMLINS_TIMEOUT_COEFFICIENT:-20}")
 if [[ "${GREMLINS_DRY_RUN:-0}" == "1" ]]; then
   args+=(-d)
 fi
