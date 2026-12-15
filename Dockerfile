@@ -30,4 +30,6 @@ USER lcsuser
 
 COPY --from=builder /link-checker-service/link-checker-service .
 COPY .link-checker-service.toml .
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD ["/link-checker-service", "healthcheck"]
 ENTRYPOINT ["/link-checker-service", "serve", "--config", "./.link-checker-service.toml"]
