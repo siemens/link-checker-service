@@ -557,8 +557,8 @@ func (c *URLCheckerClient) tryGetRequestAndProcessResponseBody(ctx context.Conte
 			SetHeader("User-Agent", c.settings.BrowserUserAgent).
 			Get(urlToCheck)
 		res = c.processResponse(urlToCheck, response, err)
-		if c.settings.SearchForBodyPatterns && response != nil {
-			body = c.limitedBody(response)
+		if response != nil {
+			body = c.bodyOrClose(response)
 		}
 	}
 
@@ -566,6 +566,18 @@ func (c *URLCheckerClient) tryGetRequestAndProcessResponseBody(ctx context.Conte
 		res = c.searchForBodyPatterns(res, body)
 	}
 	return res
+}
+
+// bodyOrClose reads the raw body when body pattern search is enabled, and
+// closes it otherwise so the connection's reader does not leak.
+func (c *URLCheckerClient) bodyOrClose(response *resty.Response) string {
+	if !c.settings.SearchForBodyPatterns {
+		if body := response.RawBody(); body != nil {
+			_ = body.Close()
+		}
+		return ""
+	}
+	return c.limitedBody(response)
 }
 
 func shouldRetryBasedOnStatus(code int) bool {
@@ -745,6 +757,7 @@ func readAllSafe(input io.Reader) string {
 }
 
 func readLimited(input io.Reader, limit uint) string {
+	limit = min(limit, uint(hardBodyReadCap))
 	const bufferSize = 1024
 	var res []byte
 	b := [bufferSize]byte{}

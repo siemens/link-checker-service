@@ -21,6 +21,7 @@ import (
 
 	"log"
 
+	"github.com/go-resty/resty/v2"
 	"github.com/stretchr/testify/require"
 
 	"github.com/spf13/viper"
@@ -299,6 +300,52 @@ func Test_readAllSafe_passesSmallInput(t *testing.T) {
 	small := "hello world"
 	result := readAllSafe(streamOf(small))
 	assert.Equal(t, small, result)
+}
+
+func Test_readLimited_capsAtHardLimit(t *testing.T) {
+	oversized := strings.Repeat("x", hardBodyReadCap+1000)
+	result := readLimited(streamOf(oversized), hardBodyReadCap+1000)
+	assert.Equal(t, hardBodyReadCap, len(result), "readLimited must never exceed hardBodyReadCap")
+}
+
+func Test_readLimited_trimsToLimit(t *testing.T) {
+	assert.Equal(t, "hello", readLimited(streamOf("hello world"), 5))
+}
+
+type closeTrackingBody struct {
+	io.Reader
+	closed bool
+}
+
+func (b *closeTrackingBody) Close() error {
+	b.closed = true
+	return nil
+}
+
+type notFoundTransport struct {
+	body *closeTrackingBody
+}
+
+func (t *notFoundTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	return &http.Response{
+		StatusCode: http.StatusNotFound,
+		Status:     "404 Not Found",
+		Header:     make(http.Header),
+		Body:       t.body,
+		Request:    req,
+	}, nil
+}
+
+func TestGetResponseBodyIsClosedWhenBodyPatternsAreOff(t *testing.T) {
+	setUpViperTestConfiguration()
+	body := &closeTrackingBody{Reader: strings.NewReader("not found body")}
+	client := resty.New().SetTransport(&notFoundTransport{body: body})
+	checker := &URLCheckerClient{}
+	initial := &URLCheckResult{Status: Broken, Code: http.StatusNotFound}
+
+	checker.tryGetRequestAndProcessResponseBody(context.Background(), "http://example.com/missing", client, initial)
+
+	assert.True(t, body.closed, "the raw response body must be closed even when body patterns are not searched")
 }
 
 func Test_blacklistRedirectPolicy(t *testing.T) {
