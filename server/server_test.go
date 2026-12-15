@@ -7,15 +7,31 @@
 package server
 
 import (
+	"bytes"
 	"testing"
 
 	ginGwt "github.com/appleboy/gin-jwt/v2"
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"
 )
 
 func Test_tryGetJwksKeyFunc_returnsNilOnBadURL(t *testing.T) {
 	kf := tryGetJwksKeyFunc("http://127.0.0.1:1/nonexistent")
 	assert.Nil(t, kf, "unreachable JWKS URL should return nil KeyFunc")
+}
+
+func Test_tryGetJwksKeyFunc_logsErrorOnBadURL(t *testing.T) {
+	var out bytes.Buffer
+	original := log.Logger
+	log.Logger = zerolog.New(&out)
+	defer func() { log.Logger = original }()
+
+	kf := tryGetJwksKeyFunc("http://127.0.0.1:1/nonexistent")
+
+	assert.Nil(t, kf)
+	assert.Contains(t, out.String(), "JWKS", "a failed JWKS setup must be logged")
+	assert.Contains(t, out.String(), "error", "the log entry must carry the error level")
 }
 
 func Test_nilKeyFuncWithInvalidKeyFiles_failsClosed(t *testing.T) {

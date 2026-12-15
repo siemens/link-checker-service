@@ -409,6 +409,7 @@ func tryGetJwksKeyFunc(jwksURL string) func(token *jwtv4.Token) (interface{}, er
 		RefreshInterval: 1 * time.Hour,
 	})
 	if err != nil {
+		log.Error().Err(err).Msgf("Could not configure JWKS from %s", jwksURL)
 		return nil
 	}
 	log.Info().Msgf("JWKS configured with the url: %s", jwksURL)
