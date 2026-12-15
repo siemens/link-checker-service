@@ -11,11 +11,10 @@ import "strings"
 const loggingUserDataMaxLength = 100
 
 func sanitizeUserLogInput(input string) string {
-	var res = input
-	res = strings.ReplaceAll(res, "\n", " ")
-	res = strings.ReplaceAll(res, "\r", " ")
-	if len(res) > loggingUserDataMaxLength {
-		res = res[:loggingUserDataMaxLength]
+	res := strings.NewReplacer("\n", " ", "\r", " ").Replace(input)
+	runes := []rune(res)
+	if len(runes) > loggingUserDataMaxLength {
+		res = string(runes[:loggingUserDataMaxLength])
 	}
 	return res
 }
