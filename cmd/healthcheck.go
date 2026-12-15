@@ -9,6 +9,7 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"time"
@@ -24,11 +25,24 @@ var healthcheckCmd = &cobra.Command{
 	Use:   "healthcheck",
 	Short: "Checks the local server's liveness endpoint",
 	Run: func(cmd *cobra.Command, args []string) {
-		if err := checkHealth(healthcheckURL); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
+		exitOnError(runHealthcheck(healthcheckURL, os.Stderr), os.Exit)
 	},
+}
+
+// exitOnError calls exit(1) when err is non-nil. The exit function is a
+// parameter so tests can observe the exit without ending the test process.
+func exitOnError(err error, exit func(int)) {
+	if err != nil {
+		exit(1)
+	}
+}
+
+func runHealthcheck(url string, stderr io.Writer) error {
+	if err := checkHealth(url); err != nil {
+		_, _ = fmt.Fprintln(stderr, err)
+		return err
+	}
+	return nil
 }
 
 func defaultHealthcheckURL() string {

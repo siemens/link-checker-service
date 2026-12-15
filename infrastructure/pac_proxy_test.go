@@ -7,6 +7,7 @@
 package infrastructure
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -52,17 +53,18 @@ func TestParsePacScriptPanicsWhenScriptIsInvalid(t *testing.T) {
 	})
 }
 
-func TestAutoSelectClientForRoutesRequestsThroughPacProxy(t *testing.T) {
+func requestThroughPacResult(t *testing.T, pacResultFormat string) (bool, error) {
+	t.Helper()
 	var proxyHit atomic.Bool
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		proxyHit.Store(true)
 		w.WriteHeader(http.StatusOK)
 	}))
-	defer proxy.Close()
+	t.Cleanup(proxy.Close)
 
 	proxyAddress := strings.TrimPrefix(proxy.URL, "http://")
-	script := pacScriptServer(t, `function FindProxyForURL(url, host) { return "PROXY `+proxyAddress+`"; }`)
-
+	pacResult := fmt.Sprintf(pacResultFormat, proxyAddress)
+	script := pacScriptServer(t, fmt.Sprintf(`function FindProxyForURL(url, host) { return %q; }`, pacResult))
 	checker := &URLCheckerClient{
 		settings:  defaultURLCheckerSettings(),
 		autoProxy: parsePacScript(script.URL),
@@ -71,35 +73,24 @@ func TestAutoSelectClientForRoutesRequestsThroughPacProxy(t *testing.T) {
 
 	client := local.autoSelectClientFor("http://target.example/page")
 	response, err := client.R().Get("http://target.example/page")
+	if err == nil {
+		assert.Equal(t, http.StatusOK, response.StatusCode())
+	}
+	return proxyHit.Load(), err
+}
+
+func TestAutoSelectClientForRoutesRequestsThroughPacProxy(t *testing.T) {
+	proxyHit, err := requestThroughPacResult(t, "PROXY %s")
 
 	require.NoError(t, err)
-	assert.Equal(t, http.StatusOK, response.StatusCode())
-	assert.True(t, proxyHit.Load(), "the request must go through the proxy from the PAC script")
+	assert.True(t, proxyHit, "the request must go through the proxy from the PAC script")
 }
 
 func TestAutoSelectClientForPicksTheProxyEntryInAMixedList(t *testing.T) {
-	var proxyHit atomic.Bool
-	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		proxyHit.Store(true)
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer proxy.Close()
-
-	proxyAddress := strings.TrimPrefix(proxy.URL, "http://")
-	script := pacScriptServer(t, `function FindProxyForURL(url, host) { return "SOCKS 127.0.0.1:9; PROXY `+proxyAddress+`"; }`)
-
-	checker := &URLCheckerClient{
-		settings:  defaultURLCheckerSettings(),
-		autoProxy: parsePacScript(script.URL),
-	}
-	local := newLocalURLChecker(checker, checkerPluginURLCheckPAC, nil)
-
-	client := local.autoSelectClientFor("http://target.example/page")
-	response, err := client.R().Get("http://target.example/page")
+	proxyHit, err := requestThroughPacResult(t, "SOCKS 127.0.0.1:9; PROXY %s")
 
 	require.NoError(t, err)
-	assert.Equal(t, http.StatusOK, response.StatusCode())
-	assert.True(t, proxyHit.Load(), "the matching PROXY entry must be used")
+	assert.True(t, proxyHit, "the matching PROXY entry must be used")
 }
 
 func TestAutoSelectClientForConnectsDirectlyWhenPacReturnsDirect(t *testing.T) {

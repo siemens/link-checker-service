@@ -7,6 +7,8 @@
 package cmd
 
 import (
+	"bytes"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -35,4 +37,54 @@ func TestCheckHealthReturnsErrorForUnhealthyEndpoint(t *testing.T) {
 func TestDefaultHealthcheckURLUsesPortEnvironment(t *testing.T) {
 	t.Setenv("PORT", "9123")
 	assert.Equal(t, "http://127.0.0.1:9123/livez", defaultHealthcheckURL())
+}
+
+func TestDefaultHealthcheckURLFallsBackToPort8080(t *testing.T) {
+	t.Setenv("PORT", "")
+	assert.Equal(t, "http://127.0.0.1:8080/livez", defaultHealthcheckURL())
+}
+
+func TestCheckHealthReturnsErrorForMalformedURL(t *testing.T) {
+	assert.Error(t, checkHealth("http://[::1"))
+}
+
+func TestCheckHealthReturnsErrorWhenEndpointIsUnreachable(t *testing.T) {
+	assert.Error(t, checkHealth("http://127.0.0.1:1"))
+}
+
+func TestRunHealthcheckReportsFailureToStderr(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	var stderr bytes.Buffer
+
+	err := runHealthcheck(server.URL, &stderr)
+
+	assert.Error(t, err)
+	assert.Contains(t, stderr.String(), "503")
+}
+
+func TestExitOnErrorExitsOnlyForErrors(t *testing.T) {
+	var exitCodes []int
+	exit := func(code int) { exitCodes = append(exitCodes, code) }
+
+	exitOnError(nil, exit)
+	assert.Empty(t, exitCodes)
+
+	exitOnError(errors.New("boom"), exit)
+	assert.Equal(t, []int{1}, exitCodes)
+}
+
+func TestRunHealthcheckIsSilentOnSuccess(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+	var stderr bytes.Buffer
+
+	err := runHealthcheck(server.URL, &stderr)
+
+	assert.NoError(t, err)
+	assert.Empty(t, stderr.String())
 }

@@ -10,8 +10,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"os"
+
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 
 	"github.com/siemens/link-checker-service/infrastructure"
 	"github.com/spf13/cobra"
@@ -23,18 +25,27 @@ var checkCmd = &cobra.Command{
 	Short: "Checks a single URL without optimizations. Returns raw",
 	Args:  cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
-		// disable logging so that there's only JSON output in the console
-		zerolog.SetGlobalLevel(zerolog.Disabled)
-		checker := infrastructure.NewURLCheckerClient()
-		checkResult := checker.CheckURL(context.Background(), args[0])
-
-		// prints a JSON-formatted raw check result representation
-		b, err := json.MarshalIndent(checkResult, "", " ")
-		if err != nil {
-			log.Fatal().Err(err).Msg("check command failed")
-		}
-		fmt.Println(string(b))
+		cobra.CheckErr(runCheck(args[0], os.Stdout))
 	},
+}
+
+func runCheck(url string, output io.Writer) error {
+	// disable logging so that there's only JSON output in the console
+	zerolog.SetGlobalLevel(zerolog.Disabled)
+	checker := infrastructure.NewURLCheckerClient()
+	checkResult := checker.CheckURL(context.Background(), url)
+
+	// prints a JSON-formatted raw check result representation
+	return printCheckResult(output, checkResult)
+}
+
+func printCheckResult(w io.Writer, result *infrastructure.URLCheckResult) error {
+	b, err := json.MarshalIndent(result, "", " ")
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(w, string(b))
+	return err
 }
 
 func init() {

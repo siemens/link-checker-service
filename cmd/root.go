@@ -74,11 +74,9 @@ func init() {
 }
 
 func defaultConfigHome() string {
-	home := "$HOME"
-	if homeString, err := homedir.Dir(); err == nil {
-		if expandedHomeString, err := homedir.Expand(homeString); err == nil {
-			home = expandedHomeString
-		}
+	home, err := homedir.Dir()
+	if err != nil {
+		return "$HOME"
 	}
 	return home
 }

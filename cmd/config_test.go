@@ -112,6 +112,32 @@ func TestEchoConfigLogsTheActiveConfiguration(t *testing.T) {
 	assert.Contains(t, logged, "Domain blacklist globs (1): [*.internal]")
 }
 
+func TestEchoConfigSkipsValuesThatAreNotConfigured(t *testing.T) {
+	isolateConfigState(t)
+	var out bytes.Buffer
+	original := log.Logger
+	log.Logger = zerolog.New(&out)
+	t.Cleanup(func() { log.Logger = original })
+
+	echoConfig()
+
+	logged := out.String()
+	assert.Contains(t, logged, "Link Checker Service. Version:")
+	assert.NotContains(t, logged, "Using config file:")
+	assert.NotContains(t, logged, "Proxy:")
+	assert.NotContains(t, logged, "Max HTTP concurrency:")
+	assert.NotContains(t, logged, "Domain blacklist globs")
+}
+
+func TestDefaultConfigHomeUsesTheUserHomeDirectory(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	homedir.Reset()
+	t.Cleanup(homedir.Reset)
+
+	assert.Equal(t, home, defaultConfigHome())
+}
+
 func TestInitConfigSearchesTheHomeDirectoryWhenNoConfigFlagIsSet(t *testing.T) {
 	isolateConfigState(t)
 	home := t.TempDir()
