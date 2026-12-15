@@ -9,6 +9,7 @@ package infrastructure
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -687,8 +688,15 @@ func getDNSAddressesAsString(addresses []net.IPAddr) string {
 	return strings.Join(addr, ", ")
 }
 
+// interpretOkDespiteHeadTransportError tolerates only the empty-body transport
+// error some browser-optimized, cache-controlled CDN sites produce after a 200
+// response. Other transport errors keep the check broken even if the response
+// carries a 200 status.
 func interpretOkDespiteHeadTransportError(err error, response *resty.Response, nowEpoch int64) *URLCheckResult {
 	if err == nil || response == nil || response.RawResponse == nil || response.RawResponse.StatusCode != http.StatusOK {
+		return nil
+	}
+	if !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
 		return nil
 	}
 	return &URLCheckResult{
@@ -721,8 +729,7 @@ func brokenResultFromRequestFailure(err error, nowEpoch int64) *URLCheckResult {
 
 func (c *URLCheckerClient) processResponse(url string, response *resty.Response, err error) *URLCheckResult {
 	nowEpoch := time.Now().Unix()
-
-	// some browser-optimized cache-controlled CDN sites return an empty body if browser doesn't re-request
+// some browser-optimized cache-controlled CDN sites return an empty body if browser doesn't re-request
 	if res := interpretOkDespiteHeadTransportError(err, response, nowEpoch); res != nil {
 		return res
 	}

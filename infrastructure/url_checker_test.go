@@ -7,6 +7,7 @@
 package infrastructure
 
 import (
+	"compress/gzip"
 	"context"
 	"errors"
 	"fmt"
@@ -185,6 +186,47 @@ func TestCheckerSequenceMatters(t *testing.T) {
 	assert.NotEqual(t, Ok, res.Status, "the result should not have been Ok as _always_bad comes first and aborts the chain")
 	assert.Len(t, res.CheckerTrace, 1)
 	assert.Equal(t, checkerPluginAlwaysBad, res.CheckerTrace[0].Name)
+}
+
+func TestSearchingForBodyPatternsInGzippedResponse(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Encoding", "gzip")
+		w.Header().Set("Content-Type", "text/html")
+		gz := gzip.NewWriter(w)
+		_, _ = gz.Write([]byte("<html>google</html>"))
+		_ = gz.Close()
+	}))
+	defer ts.Close()
+
+	setUpViperTestConfiguration()
+	viper.Set("searchForBodyPatterns", true)
+	viper.Set("HTTPClient.limitBodyToNBytes", uint(0))
+	res := NewURLCheckerClient().CheckURL(context.Background(), ts.URL)
+
+	assert.Equal(t, http.StatusOK, res.Code)
+	assert.Contains(t, res.BodyPatternsFound, "google", "a gzipped body must still be searched for patterns")
+}
+
+func TestProcessResponseTreatsEmptyBodyAfter200AsOk(t *testing.T) {
+	response := &resty.Response{RawResponse: &http.Response{StatusCode: http.StatusOK}}
+
+	res := (&URLCheckerClient{}).processResponse("http://example.com", response, io.ErrUnexpectedEOF)
+	assert.Equal(t, Ok, res.Status)
+	assert.Equal(t, http.StatusOK, res.Code)
+
+	wrapped := fmt.Errorf("Get http://example.com: %w", io.ErrUnexpectedEOF)
+	res = (&URLCheckerClient{}).processResponse("http://example.com", response, wrapped)
+	assert.Equal(t, Ok, res.Status, "a wrapped empty-body error must still be recognized")
+}
+
+func TestProcessResponseDoesNotMaskTransportErrorsBehind200(t *testing.T) {
+	response := &resty.Response{RawResponse: &http.Response{StatusCode: http.StatusOK}}
+	transportErr := errors.New("redirect to blacklisted domain: internal.example")
+
+	res := (&URLCheckerClient{}).processResponse("http://example.com", response, transportErr)
+
+	assert.Equal(t, Broken, res.Status)
+	assert.Error(t, res.Error)
 }
 
 func TestDefaultBrowserUserAgentIsCurrent(t *testing.T) {
