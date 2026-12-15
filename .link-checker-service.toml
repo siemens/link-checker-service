@@ -38,8 +38,8 @@ IPRateLimit = ""
 # to limit, use a rate specification, e.g. 5-S (5 per second), 1000-H (1000 per hour)
 # IPRateLimit = "10-S"
 
-# set to 0 to disable URLs per request limit
-maxURLsInRequest = 2000
+# maximum URLs per request (same as the CLI flag default); set to 0 to disable the limit
+maxURLsInRequest = 15000
 
 # Maximum requests per second to a single domain. Requests are spaced by
 # 1/requestsPerSecondPerDomain seconds, e.g. 10 -> one every 100ms, 0.5 -> one every 2s.
@@ -91,7 +91,8 @@ regex = "Login Service"
 
 [HTTPClient]
 maxRedirectsCount = 15
-limitBodyToNBytes = 10000000000
+# max bytes read from a response body while searching for patterns; readings are capped at 8 MiB (8388608)
+limitBodyToNBytes = 8388608
 timeoutSeconds = 45
 userAgent = "lcs/0.9"
 browserUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"

@@ -201,6 +201,8 @@ The server implements a simple optional authentication via JWT token validation 
 [Currently](https://github.com/appleboy/gin-jwt/issues/236), the JWT middleware requires a dummy private
 certificate to be configured, even though it is not used for validation.
 
+When enabled, `/checkUrls`, `/stats` and `/stats/domains` require a valid token; `/version`, `/livez` and `/readyz` stay open.
+
 See the [configuration file](.link-checker-service.toml) and the `serve` command help for detailed settings.
 
 ### URL Checker Plugins
@@ -326,7 +328,7 @@ The following sample code folders are licensed under [Attribution-ShareAlike 4.0
 - [test/jquery_example](test/jquery_example)
 - [test/large_list_check](test/large_list_check)
 
-The [testing work-around](main_test_support.go) for streaming responses has been adapted from [gin](https://github.com/gin-gonic/gin/blob/ce20f107f5dc498ec7489d7739541a25dcd48463/context_test.go#L1747-L1765) (Copyright Manu Martinez-Almeida, MIT License)
+The [testing work-around](main_support_test.go) for streaming responses has been adapted from [gin](https://github.com/gin-gonic/gin/blob/ce20f107f5dc498ec7489d7739541a25dcd48463/context_test.go#L1747-L1765) (Copyright Manu Martinez-Almeida, MIT License)
 
 ## Disclaimer
 
