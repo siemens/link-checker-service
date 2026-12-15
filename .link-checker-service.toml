@@ -41,7 +41,9 @@ IPRateLimit = ""
 # set to 0 to disable URLs per request limit
 maxURLsInRequest = 2000
 
-# set to 0 to disable the rate limit per domain
+# Maximum requests per second to a single domain. Requests are spaced by
+# 1/requestsPerSecondPerDomain seconds, e.g. 10 -> one every 100ms, 0.5 -> one every 2s.
+# Set to 0 to disable the rate limit per domain.
 requestsPerSecondPerDomain = 10
 
 disableRequestLogging = false

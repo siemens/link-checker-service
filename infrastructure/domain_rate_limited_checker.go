@@ -21,7 +21,7 @@ import (
 type DomainRateLimitedChecker struct {
 	domains       sync.Map
 	ratePerSecond rate.Limit
-	checker       *URLCheckerClient
+	checker       URLChecker
 }
 
 // NewDomainRateLimitedChecker Creates a new domain-rate-limited URLCheckerClient instance
@@ -29,11 +29,26 @@ func NewDomainRateLimitedChecker(ratePerSecond rate.Limit, domainBlacklistGlobs 
 	if ratePerSecond > 0 {
 		log.Info().Msgf("Limiting amount of requests per domain to %v/s", ratePerSecond)
 	}
+	return newDomainRateLimitedChecker(ratePerSecond, NewURLCheckerClientWithDomainBlacklist(domainBlacklistGlobs))
+}
+
+func newDomainRateLimitedChecker(ratePerSecond rate.Limit, checker URLChecker) *DomainRateLimitedChecker {
 	return &DomainRateLimitedChecker{
 		domains:       sync.Map{},
 		ratePerSecond: ratePerSecond,
-		checker:       NewURLCheckerClientWithDomainBlacklist(domainBlacklistGlobs),
+		checker:       checker,
 	}
+}
+
+// limiterFor returns the limiter shared by all requests to the same domain.
+// Limiters are created on first use and stored on every path, so the bucket
+// carries over between requests.
+func (c *DomainRateLimitedChecker) limiterFor(domain string) *rate.Limiter {
+	value, _ := c.domains.LoadOrStore(domain, rate.NewLimiter(c.ratePerSecond /*per second*/, 1 /*burst*/))
+	if limiter, ok := value.(*rate.Limiter); ok {
+		return limiter
+	}
+	return rate.NewLimiter(c.ratePerSecond, 1)
 }
 
 // CheckURL checks the desired URL applying rate limits per domain
@@ -43,21 +58,7 @@ func (c *DomainRateLimitedChecker) CheckURL(ctx context.Context, url string) *UR
 		return c.checker.CheckURL(ctx, url)
 	}
 
-	// limit per domain
-	key := DomainOf(url)
-	var limiter *rate.Limiter
-	if limiterInstance, ok := c.domains.Load(key); !ok {
-		limiter = rate.NewLimiter(c.ratePerSecond /*per second*/, 1 /*burst*/)
-	} else {
-		l, typeOK := limiterInstance.(*rate.Limiter)
-		if !typeOK {
-			limiter = rate.NewLimiter(c.ratePerSecond, 1)
-			c.domains.Store(key, limiter)
-		} else {
-			limiter = l
-		}
-	}
-	if err := limiter.Wait(ctx); err != nil {
+	if err := c.limiterFor(DomainOf(url)).Wait(ctx); err != nil {
 		nowEpoch := time.Now().Unix()
 
 		// some browser-optimized cache-controlled CDN sites return an empty body if browser doesn't re-request
