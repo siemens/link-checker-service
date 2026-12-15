@@ -7,6 +7,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -26,6 +27,7 @@ import (
 
 	"github.com/siemens/link-checker-service/server"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 const firstRequest = `
@@ -320,6 +322,35 @@ func portOf(t *testing.T, rawURL string) string {
 		t.Fatalf("parse %q: %v", rawURL, err)
 	}
 	return u.Port()
+}
+
+func goroutineFramesContaining(substring string) int {
+	buf := make([]byte, 1<<20)
+	n := runtime.Stack(buf, true)
+	return strings.Count(string(buf[:n]), substring)
+}
+
+func TestAbortedRequestDoesNotLeakCheckerGoroutines(t *testing.T) {
+	setUpViperTestConfiguration()
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer target.Close()
+
+	testServer := server.NewServerWithOptions(&server.Options{})
+	router := testServer.Detail()
+
+	body := `{"urls":[{"url":"` + target.URL + `/one","context":"1"},{"url":"` + target.URL + `/two","context":"2"}]}`
+	for i := 0; i < 5; i++ {
+		ctx, cancel := context.WithCancel(context.Background())
+		req, _ := http.NewRequestWithContext(ctx, "POST", endpoint, strings.NewReader(body))
+		cancel()
+		router.ServeHTTP(httptest.NewRecorder(), req)
+	}
+
+	require.Eventually(t, func() bool {
+		return goroutineFramesContaining("setUpAsyncURLCheck") == 0
+	}, 2*time.Second, 10*time.Millisecond, "workers of an aborted request must exit")
 }
 
 func TestBadRequests(t *testing.T) {

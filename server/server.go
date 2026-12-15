@@ -298,14 +298,16 @@ func (s *Server) setUpAsyncURLCheck(ctx context.Context, request CheckURLsReques
 			defer wg.Done()
 			response := s.checkURL(ctx, url)
 			urls.onResponse(&response)
-			resultChannel <- response
+			select {
+			case resultChannel <- response:
+			case <-ctx.Done():
+			}
 		}(u)
 	}
 
 	go func() {
-		defer close(resultChannel)
 		wg.Wait()
-		doneChannel <- struct{}{}
+		close(doneChannel)
 	}()
 	return urls, deadline, resultChannel, doneChannel
 }

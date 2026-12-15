@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -256,6 +257,36 @@ func faultyReaderOf(s string, i int) io.Reader {
 
 func streamOf(s string) io.Reader {
 	return strings.NewReader(s)
+}
+
+func TestCanceledCCLimitedCheckDoesNotLeakGoroutine(t *testing.T) {
+	setUpViperTestConfiguration()
+	started := make(chan struct{})
+	release := make(chan struct{}, 1)
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-release
+	}))
+	defer target.Close()
+	defer func() { release <- struct{}{} }()
+
+	checker := NewCCLimitedURLChecker(nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		<-started
+		cancel()
+	}()
+
+	res := checker.CheckURL(ctx, target.URL)
+	assert.Equal(t, Dropped, res.Status)
+	release <- struct{}{}
+
+	buf := make([]byte, 1<<20)
+	require.Eventually(t, func() bool {
+		n := runtime.Stack(buf, true)
+		return strings.Count(string(buf[:n]), "CCLimitedURLChecker).checkURL") == 0
+	}, 2*time.Second, 10*time.Millisecond, "canceled check must not leave a blocked worker goroutine")
 }
 
 func Test_readAllSafe_capsAtHardLimit(t *testing.T) {

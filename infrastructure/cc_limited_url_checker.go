@@ -104,7 +104,8 @@ func (r *CCLimitedURLChecker) checkURL(ctx context.Context, url string) *URLChec
 		return droppedResult(nowEpoch, fmt.Errorf("short circuited request"))
 	}
 
-	resultChannel := make(chan *URLCheckResult)
+	// buffered so the worker never blocks when the caller has already given up
+	resultChannel := make(chan *URLCheckResult, 1)
 	// allow for cancellation -> run in a goroutine
 	go func() {
 		// try making the request
