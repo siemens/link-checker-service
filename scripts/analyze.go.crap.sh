@@ -43,6 +43,8 @@ if [[ -z "${coverage}" ]]; then
 fi
 
 args=(scan --coverage-profile "${coverage}" --threshold "${threshold}")
+# test/ holds separate sample modules; *_enumer.go is generated code.
+args+=(--exclude '(^|/)test/.*\.go$' --exclude '(_enumer|_gen)\.go$')
 if [[ "${CRAP_FAIL:-0}" == "1" ]]; then
   args+=(--fail-above)
 fi
