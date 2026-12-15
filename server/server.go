@@ -40,6 +40,9 @@ const totalRequestDeadlineTimeoutSeconds = 300
 const largeRequestLoggingThreshold = 200
 const maxRequestBodySize = 10 * 1024 * 1024
 
+// newDeadlineTimer is a seam for tests; production always uses time.NewTimer.
+var newDeadlineTimer = time.NewTimer
+
 // JWTValidationOptions configures authentication via JWT validation
 type JWTValidationOptions struct {
 	PrivKeyFile      string
@@ -168,6 +171,7 @@ func (s *Server) checkURLsInParallel(ctx context.Context, request CheckURLsReque
 	resultURLs := make([]URLStatusResponse, 0)
 
 	urls, deadline, resultChannel, doneChannel := s.setUpAsyncURLCheck(ctx, request)
+	defer deadline.Stop()
 
 	for {
 		select {
@@ -235,6 +239,7 @@ func (s *Server) checkURLsStream(c *gin.Context) {
 
 	ctx := c.Request.Context()
 	urls, deadline, resultChannel, doneChannel := s.setUpAsyncURLCheck(ctx, request)
+	defer deadline.Stop()
 	c.Stream(streamCallback(c, ctx, urls, deadline, resultChannel, doneChannel, c.Writer.CloseNotify()))
 }
 
@@ -285,7 +290,7 @@ func (s *Server) setUpAsyncURLCheck(ctx context.Context, request CheckURLsReques
 		log.Info().Msgf("Duplicate URLs found: %v", duplicateCount)
 	}
 
-	deadline := time.NewTimer(time.Second * time.Duration(int64(math.Max(float64(totalRequestDeadlineTimeoutSecondsPerURL*count), float64(totalRequestDeadlineTimeoutSeconds)))))
+	deadline := newDeadlineTimer(time.Second * time.Duration(int64(math.Max(float64(totalRequestDeadlineTimeoutSecondsPerURL*count), float64(totalRequestDeadlineTimeoutSeconds)))))
 	wg := sync.WaitGroup{}
 	resultChannel := make(chan URLStatusResponse)
 	doneChannel := make(chan struct{})
