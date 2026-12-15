@@ -729,7 +729,7 @@ func brokenResultFromRequestFailure(err error, nowEpoch int64) *URLCheckResult {
 
 func (c *URLCheckerClient) processResponse(url string, response *resty.Response, err error) *URLCheckResult {
 	nowEpoch := time.Now().Unix()
-// some browser-optimized cache-controlled CDN sites return an empty body if browser doesn't re-request
+	// some browser-optimized cache-controlled CDN sites return an empty body if browser doesn't re-request
 	if res := interpretOkDespiteHeadTransportError(err, response, nowEpoch); res != nil {
 		return res
 	}
