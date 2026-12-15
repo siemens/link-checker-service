@@ -409,18 +409,25 @@ func onCheckResult(domain string, res *URLCheckResult) {
 func (l *localURLChecker) autoSelectClientFor(urlToCheck string) *resty.Client {
 	tmpSettings := l.c.settings
 	proxies, err := l.c.autoProxy.FindProxy(urlToCheck)
-	if err == nil && len(proxies) > 0 {
-		// choosing the first available proxy
-		for _, proxy := range proxies {
-			if proxy.Type == "PROXY" {
-				tmpSettings.ProxyURL = proxies[0].URL()
-				break
-			}
+	if err == nil {
+		if proxyURL := firstHTTPProxyURL(proxies); proxyURL != "" {
+			tmpSettings.ProxyURL = proxyURL
+			return buildClient(tmpSettings)
 		}
-	} else {
-		log.Warn().Msgf("Could not find a proxy for %v", sanitizeUserLogInput(urlToCheck))
 	}
+	log.Warn().Msgf("Could not find a proxy for %v", sanitizeUserLogInput(urlToCheck))
 	return buildClient(tmpSettings)
+}
+
+// firstHTTPProxyURL returns the first PROXY entry of a PAC result as an
+// http:// URL, because PAC lists proxy addresses as host:port without a scheme.
+func firstHTTPProxyURL(proxies []*gpac.Proxy) string {
+	for _, proxy := range proxies {
+		if proxy.Type == "PROXY" {
+			return "http://" + proxy.Address
+		}
+	}
+	return ""
 }
 
 // URLCheckerPluginTrace is the internal struct to gather individual checker plugin stats
