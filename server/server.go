@@ -23,9 +23,9 @@ import (
 
 	ginzerolog "github.com/dn365/gin-zerolog"
 
-	"github.com/MicahParks/keyfunc"
-	ginGwt "github.com/appleboy/gin-jwt/v2"
-	jwtv4 "github.com/golang-jwt/jwt/v4"
+	"github.com/MicahParks/keyfunc/v3"
+	ginGwt "github.com/appleboy/gin-jwt/v3"
+	jwtv5 "github.com/golang-jwt/jwt/v5"
 	"github.com/ulule/limiter/v3"
 	gm "github.com/ulule/limiter/v3/drivers/middleware/gin"
 	"github.com/ulule/limiter/v3/drivers/store/memory"
@@ -393,7 +393,7 @@ func (s *Server) setUpJWTValidation(routerGroups ...*gin.RouterGroup) {
 		PrivKeyFile:      s.options.JWTValidationOptions.PrivKeyFile,
 		PubKeyFile:       s.options.JWTValidationOptions.PubKeyFile,
 		SigningAlgorithm: s.options.JWTValidationOptions.SigningAlgorithm,
-		HTTPStatusMessageFunc: func(e error, c *gin.Context) string {
+		HTTPStatusMessageFunc: func(c *gin.Context, e error) string {
 			log.Error().Err(e).Msg("Token validation error")
 			return "Token validation error: unauthorized"
 		},
@@ -408,10 +408,12 @@ func (s *Server) setUpJWTValidation(routerGroups ...*gin.RouterGroup) {
 	}
 }
 
-func tryGetJwksKeyFunc(jwksURL string) func(token *jwtv4.Token) (interface{}, error) {
-	kf, err := keyfunc.Get(jwksURL, keyfunc.Options{
+func tryGetJwksKeyFunc(jwksURL string) func(token *jwtv5.Token) (any, error) {
+	noErrorReturnFirstHTTPReq := false
+	kf, err := keyfunc.NewDefaultOverrideCtx(context.Background(), []string{jwksURL}, keyfunc.Override{
 		// to do: configurable
-		RefreshInterval: 1 * time.Hour,
+		RefreshInterval:           1 * time.Hour,
+		NoErrorReturnFirstHTTPReq: &noErrorReturnFirstHTTPReq,
 	})
 	if err != nil {
 		log.Error().Err(err).Msgf("Could not configure JWKS from %s", jwksURL)

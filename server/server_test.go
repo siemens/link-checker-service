@@ -10,7 +10,7 @@ import (
 	"bytes"
 	"testing"
 
-	ginGwt "github.com/appleboy/gin-jwt/v2"
+	ginGwt "github.com/appleboy/gin-jwt/v3"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"

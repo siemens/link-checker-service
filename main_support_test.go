@@ -18,7 +18,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/golang-jwt/jwt/v4"
+	"github.com/golang-jwt/jwt/v5"
 )
 
 // adapted the testing technique from
@@ -109,9 +109,8 @@ func createTestCertificates() (string, string, interface{}) {
 }
 
 func createJWTToken(privKey interface{}) (string, error) {
-	token := jwt.New(jwt.SigningMethodRS384)
-	token.Claims = &jwt.RegisteredClaims{
-		ExpiresAt: &jwt.NumericDate{Time: time.Now().Add(3 * time.Minute).UTC()},
-	}
+	token := jwt.NewWithClaims(jwt.SigningMethodRS384, jwt.RegisteredClaims{
+		ExpiresAt: jwt.NewNumericDate(time.Now().Add(3 * time.Minute).UTC()),
+	})
 	return token.SignedString(privKey)
 }
