@@ -1,6 +1,6 @@
 module github.com/siemens/link-checker-service
 
-go 1.26.10
+go 1.27.5
 
 require (
 	github.com/MicahParks/keyfunc v1.9.0
