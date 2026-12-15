@@ -67,9 +67,9 @@ func getDomainRatePerSecond() rate.Limit {
 }
 
 func getMaxConcurrentRequests() int {
-	maxConcurrency := viper.GetUint("maxConcurrentHTTPRequests")
-	if maxConcurrency > 0 {
+	if maxConcurrency := viper.GetUint("maxConcurrentHTTPRequests"); maxConcurrency > 0 {
 		log.Info().Msgf("CCLimitedURLChecker is using max HTTP concurrency of %v", maxConcurrency)
+		return int(maxConcurrency)
 	}
 	return defaultMaxConcurrentRequests
 }
