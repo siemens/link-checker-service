@@ -15,7 +15,7 @@ go generate -v ./...
 ## Quality Tools
 
 - `./scripts/analyze.go.crap.sh` — CRAP scores via go-crap (threshold 10; `CRAP_FAIL=1` fails the run)
-- `./scripts/mutate.go.gremlins.sh [package]` — mutation testing via gremlins (`GREMLINS_DRY_RUN=1` lists mutants; default package `./server`)
+- `./scripts/mutate.go.gremlins.sh [package]` — mutation testing via gremlins (`GREMLINS_DRY_RUN=1` lists mutants; default package `./cmd`, use `./... -i` for the full suite)
 - `./scripts/detect.duplicates.jscpd.sh` — duplicate Go code via jscpd
 
 ## Load Testing

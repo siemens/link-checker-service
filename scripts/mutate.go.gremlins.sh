@@ -6,10 +6,16 @@ IFS=$'\n\t'
 # https://gremlins.dev
 #
 # Usage: ./scripts/mutate.go.gremlins.sh [package] [gremlins unleash flags...]
-#        default package: ./server (fastest meaningful target)
+#        default package: ./cmd (fast, fully covered by its own tests)
+#        The integration tests live in the root package, so use `./... -i` (or
+#        GREMLINS_INTEGRATION=1 with the root `.`) to mutate server and
+#        infrastructure code against those tests.
 #
 # Environment:
 #   GREMLINS_DRY_RUN=1               list mutants without running tests
+#   GREMLINS_INTEGRATION=1           run the whole test suite for each mutant (-i)
+#   GREMLINS_TIMEOUT_COEFFICIENT=N   timeout multiplier (default 10; low values
+#                                    count test-binary build time as a timeout)
 #   GREMLINS_THRESHOLD_EFFICACY=PCT  fail below this test efficacy (KILLED/(KILLED+LIVED))
 #   GREMLINS_THRESHOLD_MCOVER=PCT    fail below this mutant coverage
 #   GREMLINS_WORKERS=N               parallel test workers
@@ -34,14 +40,17 @@ if ! command -v gremlins >/dev/null 2>&1; then
   }
 fi
 
-target="${1:-./server}"
+target="${1:-./cmd}"
 if [[ $# -gt 0 ]]; then
   shift
 fi
 
-args=(unleash "${target}")
+args=(unleash "${target}" --timeout-coefficient "${GREMLINS_TIMEOUT_COEFFICIENT:-10}")
 if [[ "${GREMLINS_DRY_RUN:-0}" == "1" ]]; then
   args+=(-d)
+fi
+if [[ "${GREMLINS_INTEGRATION:-0}" == "1" ]]; then
+  args+=(-i)
 fi
 if [[ -n "${GREMLINS_THRESHOLD_EFFICACY:-}" ]]; then
   args+=(--threshold-efficacy "${GREMLINS_THRESHOLD_EFFICACY}")
