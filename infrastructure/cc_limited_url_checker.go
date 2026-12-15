@@ -37,7 +37,7 @@ type CCLimitedURLChecker struct {
 }
 
 // NewCCLimitedURLChecker instantiates a new concurrency-limited URL checker
-func NewCCLimitedURLChecker() *CCLimitedURLChecker {
+func NewCCLimitedURLChecker(domainBlacklistGlobs []string) *CCLimitedURLChecker {
 	limitStrategy := strategy.NewSimpleStrategy(getMaxConcurrentRequests())
 
 	defaultLimiter, err := limiter.NewDefaultLimiterWithDefaults(
@@ -51,7 +51,7 @@ func NewCCLimitedURLChecker() *CCLimitedURLChecker {
 	}
 	guard := limiter.NewBlockingLimiter(defaultLimiter, 0, nil /*logger*/)
 	ratePerSecond := getDomainRatePerSecond()
-	client := NewDomainRateLimitedChecker(ratePerSecond)
+	client := NewDomainRateLimitedChecker(ratePerSecond, domainBlacklistGlobs)
 	return &CCLimitedURLChecker{
 		guard:  guard,
 		client: client,

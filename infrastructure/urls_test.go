@@ -26,4 +26,6 @@ func TestDomainOf(t *testing.T) {
 	assert.Equal(t, "localhost", DomainOf("ftp://localhost/123"))
 	assert.Equal(t, "127.0.0.1", DomainOf("https://127.0.0.1:8080/123"))
 	assert.Equal(t, "::1", DomainOf("https://[::1]:8080/123"))
+	assert.Equal(t, "example.com", DomainOf("https://EXAMPLE.com/123"), "host names are case-insensitive")
+	assert.Equal(t, "example.com", DomainOf("https://example.com.:443/123"), "a trailing dot is part of the absolute form, not the host")
 }

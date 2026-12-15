@@ -304,6 +304,14 @@ func Test_blacklistRedirectPolicy(t *testing.T) {
 		req3, _ := http.NewRequest("GET", "http://public.example.com/", nil)
 		assert.NoError(t, policy.Apply(req3, []*http.Request{}))
 	})
+
+	t.Run("matches hosts case-insensitively and ignores a trailing dot", func(t *testing.T) {
+		policy := blacklistRedirectPolicy([]string{"Internal.Corp.*"})
+		for _, target := range []string{"http://INTERNAL.CORP.example/", "http://internal.corp.example./"} {
+			req, _ := http.NewRequest("GET", target, nil)
+			assert.Error(t, policy.Apply(req, []*http.Request{}), target)
+		}
+	})
 }
 
 func TestRedirectToBlacklistedDomainIsBlocked(t *testing.T) {

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"runtime"
 	"sort"
@@ -263,6 +264,62 @@ func TestUrlBlacklisting(t *testing.T) {
 
 	assert.Contains(t, response.Urls[0].Status, "skip")
 	assert.Contains(t, response.Urls[1].Status, "ok")
+}
+
+func TestUrlBlacklistingIgnoresHostCase(t *testing.T) {
+	setUpViperTestConfiguration()
+	testServer := server.NewServerWithOptions(&server.Options{
+		DomainBlacklistGlobs: []string{"blocked.example"},
+	})
+	router := testServer.Detail()
+
+	request := `{"urls":[{"url":"https://BLOCKED.EXAMPLE","context":"1"}]}`
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("POST", endpoint, strings.NewReader(request))
+	router.ServeHTTP(w, req)
+	assert.Equal(t, http.StatusOK, w.Code)
+	response := unmarshalCheckURLsResponse(t, w)
+	assert.Contains(t, response.Urls[0].Status, "skip")
+}
+
+func TestBlacklistFromServerOptionsIsEnforcedOnRedirects(t *testing.T) {
+	setUpViperTestConfiguration()
+	viper.Set("domainBlacklistGlobs", []string{})
+
+	internalReached := false
+	internal := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		internalReached = true
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer internal.Close()
+
+	redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "http://localhost:"+portOf(t, internal.URL)+"/", http.StatusFound)
+	}))
+	defer redirector.Close()
+
+	testServer := server.NewServerWithOptions(&server.Options{
+		DomainBlacklistGlobs: []string{"localhost"},
+	})
+	router := testServer.Detail()
+
+	request := `{"urls":[{"url":"` + redirector.URL + `","context":"1"}]}`
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("POST", endpoint, strings.NewReader(request))
+	router.ServeHTTP(w, req)
+	assert.Equal(t, http.StatusOK, w.Code)
+	response := unmarshalCheckURLsResponse(t, w)
+	assert.False(t, internalReached, "redirect target on a blacklisted domain must not be reached")
+	assert.NotEqual(t, "ok", response.Urls[0].Status)
+}
+
+func portOf(t *testing.T, rawURL string) string {
+	t.Helper()
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		t.Fatalf("parse %q: %v", rawURL, err)
+	}
+	return u.Port()
 }
 
 func TestBadRequests(t *testing.T) {

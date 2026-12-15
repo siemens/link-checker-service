@@ -23,7 +23,6 @@ import (
 	"time"
 
 	"github.com/darren/gpac"
-	"github.com/gobwas/glob"
 
 	"github.com/patrickmn/go-cache"
 
@@ -105,8 +104,18 @@ type URLCheckerClient struct {
 
 // NewURLCheckerClient instantiates a new basic URL checking client
 func NewURLCheckerClient() *URLCheckerClient {
-	urlCheckerSettings := getURLCheckerSettings()
+	return newURLCheckerClient(getURLCheckerSettings())
+}
 
+// NewURLCheckerClientWithDomainBlacklist instantiates a client whose redirect
+// blacklist comes from the given globs instead of the process configuration.
+func NewURLCheckerClientWithDomainBlacklist(domainBlacklistGlobs []string) *URLCheckerClient {
+	settings := getURLCheckerSettings()
+	settings.DomainBlacklistGlobs = domainBlacklistGlobs
+	return newURLCheckerClient(settings)
+}
+
+func newURLCheckerClient(urlCheckerSettings urlCheckerSettings) *URLCheckerClient {
 	c := &URLCheckerClient{
 		settings: urlCheckerSettings,
 		dnsCache: cache.New(defaultCacheExpirationInterval, defaultCacheCleanupInterval),
@@ -782,10 +791,7 @@ func buildClient(settings urlCheckerSettings) *resty.Client {
 }
 
 func blacklistRedirectPolicy(patterns []string) resty.RedirectPolicy {
-	globs := make([]*glob.Pattern, 0, len(patterns))
-	for _, p := range patterns {
-		globs = append(globs, glob.MustCompile(p))
-	}
+	globs := CompileDomainGlobs(patterns)
 	return resty.RedirectPolicyFunc(func(req *http.Request, via []*http.Request) error {
 		if len(globs) == 0 {
 			return nil

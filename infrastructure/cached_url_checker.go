@@ -39,12 +39,12 @@ type cacheSettings struct {
 }
 
 // NewCachedURLChecker creates a new cached URL checker instance
-func NewCachedURLChecker() *CachedURLChecker {
+func NewCachedURLChecker(domainBlacklistGlobs []string) *CachedURLChecker {
 	settings := fetchCachedURLCheckerSettings()
 
 	checker := CachedURLChecker{
 		cache:                   newCache(settings),
-		ccLimitedChecker:        NewCCLimitedURLChecker(),
+		ccLimitedChecker:        NewCCLimitedURLChecker(domainBlacklistGlobs),
 		retryFailedAfterSeconds: int64(settings.retryFailedAfter.Seconds()),
 	}
 	return &checker

@@ -25,14 +25,14 @@ type DomainRateLimitedChecker struct {
 }
 
 // NewDomainRateLimitedChecker Creates a new domain-rate-limited URLCheckerClient instance
-func NewDomainRateLimitedChecker(ratePerSecond rate.Limit) *DomainRateLimitedChecker {
+func NewDomainRateLimitedChecker(ratePerSecond rate.Limit, domainBlacklistGlobs []string) *DomainRateLimitedChecker {
 	if ratePerSecond > 0 {
 		log.Info().Msgf("Limiting amount of requests per domain to %v/s", ratePerSecond)
 	}
 	return &DomainRateLimitedChecker{
 		domains:       sync.Map{},
 		ratePerSecond: ratePerSecond,
-		checker:       NewURLCheckerClient(),
+		checker:       NewURLCheckerClientWithDomainBlacklist(domainBlacklistGlobs),
 	}
 }
 

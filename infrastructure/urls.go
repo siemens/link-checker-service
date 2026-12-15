@@ -10,6 +10,8 @@ import (
 	"net"
 	"net/url"
 	"strings"
+
+	"github.com/gobwas/glob"
 )
 
 const badUrlPlaceholder = "<bad url>"
@@ -27,7 +29,26 @@ func DomainOf(input string) string {
 	}
 	host, _, err := net.SplitHostPort(u.Host)
 	if err != nil || host == "" {
-		return u.Host
+		host = u.Host
 	}
-	return host
+	return normalizeHost(host)
+}
+
+// normalizeHost brings a host name to the canonical form used for matching:
+// lower case without the trailing root dot.
+func normalizeHost(host string) string {
+	return strings.TrimSuffix(strings.ToLower(host), ".")
+}
+
+// CompileDomainGlobs compiles domain globs for case-insensitive host matching.
+// Returns nil when no patterns are configured.
+func CompileDomainGlobs(patterns []string) []*glob.Pattern {
+	if len(patterns) == 0 {
+		return nil
+	}
+	res := make([]*glob.Pattern, 0, len(patterns))
+	for _, pattern := range patterns {
+		res = append(res, glob.MustCompile(normalizeHost(pattern)))
+	}
+	return res
 }

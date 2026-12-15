@@ -71,29 +71,12 @@ type Server struct {
 func NewServerWithOptions(options *Options) Server {
 	server := Server{
 		server:               configureGin(options),
-		urlChecker:           infrastructure.NewCachedURLChecker(),
+		urlChecker:           infrastructure.NewCachedURLChecker(options.DomainBlacklistGlobs),
 		options:              options,
-		domainBlacklistGlobs: precompileGlobs(options.DomainBlacklistGlobs),
+		domainBlacklistGlobs: infrastructure.CompileDomainGlobs(options.DomainBlacklistGlobs),
 	}
 	server.setupRoutes()
 	return server
-}
-
-func precompileGlobs(globs []string) []*glob.Pattern {
-
-	if len(globs) == 0 {
-		return nil
-	}
-
-	var res []*glob.Pattern
-	for _, pattern := range globs {
-		// see if more complex pattern handling needed
-		// glob.MustCompile(pattern, '.','/')
-		// see also https://github.com/gobwas/glob
-		res = append(res, glob.MustCompile(pattern))
-	}
-
-	return res
 }
 
 func configureGin(options *Options) *gin.Engine {
@@ -328,7 +311,7 @@ func (s *Server) setUpAsyncURLCheck(ctx context.Context, request CheckURLsReques
 }
 
 func (s *Server) checkURL(ctx context.Context, url URLRequest) URLStatusResponse {
-	if s.domainBlacklistGlobs != nil && s.isBlacklisted(url) {
+	if len(s.domainBlacklistGlobs) > 0 && s.isBlacklisted(url) {
 		return urlBlacklisted(url)
 	}
 
