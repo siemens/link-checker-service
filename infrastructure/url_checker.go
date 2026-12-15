@@ -20,6 +20,7 @@ import (
 
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/darren/gpac"
@@ -504,20 +505,53 @@ func normalizeAddressOf(input string) string {
 	return u.Host
 }
 
-func (c *URLCheckerClient) maybeWithRequestTrace(ctx context.Context, urlToCheck, addrToResolve string, remoteAddr *string) context.Context {
-	if !c.settings.EnableRequestTracing || *remoteAddr != "" {
+// remoteAddrRecorder collects the remote address of a check. httptrace
+// callbacks may run on different goroutines, so access is synchronized.
+type remoteAddrRecorder struct {
+	mu   sync.Mutex
+	addr string
+}
+
+func (r *remoteAddrRecorder) set(addr string) {
+	if addr == "" {
+		return
+	}
+	r.mu.Lock()
+	r.addr = addr
+	r.mu.Unlock()
+}
+
+// setIfEmpty records addr only when no address has been recorded yet and
+// reports whether it was recorded.
+func (r *remoteAddrRecorder) setIfEmpty(addr string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.addr != "" {
+		return false
+	}
+	r.addr = addr
+	return true
+}
+
+func (r *remoteAddrRecorder) get() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.addr
+}
+
+func (c *URLCheckerClient) maybeWithRequestTrace(ctx context.Context, urlToCheck, addrToResolve string, recorder *remoteAddrRecorder) context.Context {
+	if !c.settings.EnableRequestTracing || recorder.get() != "" {
 		return ctx
 	}
 	domain := DomainOf(urlToCheck)
 	trace := &httptrace.ClientTrace{
 		ConnectDone: func(network, _addr string, err error) {
-			*remoteAddr = c.resolveAndCacheTCPAddr(network, err, addrToResolve)
+			recorder.set(c.resolveAndCacheTCPAddr(network, err, addrToResolve))
 		},
 		DNSDone: func(info httptrace.DNSDoneInfo) {
-			if *remoteAddr == "" {
+			// this may not be as precise as ConnectDone, thus skipping caching
+			if recorder.setIfEmpty(getDNSAddressesAsString(info.Addrs)) {
 				GlobalStats().OnDNSResolutionFailed(domain)
-				// this may not be as precise as ConnectDone, thus skipping caching
-				*remoteAddr = getDNSAddressesAsString(info.Addrs)
 			}
 		},
 	}
@@ -546,12 +580,12 @@ func (c *URLCheckerClient) checkURL(ctx context.Context, urlToCheck string, clie
 	}
 
 	addrToResolve := normalizeAddressOf(urlToCheck)
-	remoteAddr := c.cachedRemoteAddr(addrToResolve)
-	ctx = c.maybeWithRequestTrace(ctx, urlToCheck, addrToResolve, &remoteAddr)
+	recorder := &remoteAddrRecorder{addr: c.cachedRemoteAddr(addrToResolve)}
+	ctx = c.maybeWithRequestTrace(ctx, urlToCheck, addrToResolve, recorder)
 
 	res := c.dispatchHeadRequests(ctx, urlToCheck, client)
 	res = c.tryGetRequestAndProcessResponseBody(ctx, urlToCheck, client, res)
-	res.RemoteAddr = remoteAddr
+	res.RemoteAddr = recorder.get()
 	return res, false
 }
 

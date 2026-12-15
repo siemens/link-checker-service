@@ -16,6 +16,7 @@ import (
 	"os"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -67,6 +68,46 @@ func TestTracingRequests(t *testing.T) {
 	assert.Nil(t, res.Error)
 	assert.Equal(t, http.StatusOK, res.Code)
 	assert.NotEqual(t, "", res.RemoteAddr)
+}
+
+func TestCheckURLRecordsRemoteAddrWhenTracingEnabled(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer ts.Close()
+
+	setUpViperTestConfiguration()
+	viper.Set("HTTPClient.enableRequestTracing", true)
+	res := NewURLCheckerClient().CheckURL(context.Background(), ts.URL)
+
+	assert.Nil(t, res.Error)
+	assert.Equal(t, http.StatusOK, res.Code)
+	assert.NotEmpty(t, res.RemoteAddr)
+}
+
+func TestRemoteAddrRecorderKeepsTheFirstAddress(t *testing.T) {
+	recorder := &remoteAddrRecorder{}
+
+	assert.True(t, recorder.setIfEmpty("10.0.0.1:443"))
+	assert.False(t, recorder.setIfEmpty("10.0.0.2:443"))
+	assert.Equal(t, "10.0.0.1:443", recorder.get())
+}
+
+func TestRemoteAddrRecorderHandlesConcurrentCallbacks(t *testing.T) {
+	recorder := &remoteAddrRecorder{}
+	var wg sync.WaitGroup
+	for i := 0; i < 50; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			recorder.set(fmt.Sprintf("10.0.0.%d:443", i))
+			recorder.setIfEmpty(fmt.Sprintf("10.1.0.%d:443", i))
+			_ = recorder.get()
+		}(i)
+	}
+	wg.Wait()
+
+	assert.NotEmpty(t, recorder.get())
 }
 
 func TestNormalizingAddresses(t *testing.T) {
