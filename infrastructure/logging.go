@@ -26,8 +26,16 @@ func SetUpGlobalLogger() {
 }
 
 func SetUpConsoleLogging() {
-	if os.Getenv("GIN_DISABLE_CONSOLE_COLOR") != "" {
-		gin.DisableConsoleColor()
+	applyConsoleColorSetting(consoleColorDisabled(os.Getenv), gin.DisableConsoleColor)
+}
+
+func consoleColorDisabled(getenv func(string) string) bool {
+	return getenv("GIN_DISABLE_CONSOLE_COLOR") != ""
+}
+
+func applyConsoleColorSetting(disable bool, disableColor func()) {
+	if disable {
+		disableColor()
 	}
 }
 

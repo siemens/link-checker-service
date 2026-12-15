@@ -7,10 +7,13 @@
 package infrastructure
 
 import (
+	"bytes"
 	"context"
 	"testing"
 	"time"
 
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"
 	"golang.org/x/time/rate"
 )
@@ -22,6 +25,21 @@ type countingURLChecker struct {
 func (c *countingURLChecker) CheckURL(_ context.Context, _ string) *URLCheckResult {
 	c.calls++
 	return &URLCheckResult{Status: Ok}
+}
+
+func TestNewDomainRateLimitedCheckerLogsOnlyForAPositiveRate(t *testing.T) {
+	setUpViperTestConfiguration()
+	var out bytes.Buffer
+	original := log.Logger
+	log.Logger = zerolog.New(&out)
+	t.Cleanup(func() { log.Logger = original })
+
+	NewDomainRateLimitedChecker(rate.Limit(0), nil)
+	assert.NotContains(t, out.String(), "Limiting amount of requests per domain")
+
+	out.Reset()
+	NewDomainRateLimitedChecker(rate.Limit(1), nil)
+	assert.Contains(t, out.String(), "Limiting amount of requests per domain")
 }
 
 func TestDomainRateLimitedCheckerSpacesRequestsToTheSameDomain(t *testing.T) {

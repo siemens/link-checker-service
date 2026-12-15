@@ -13,8 +13,5 @@ const loggingUserDataMaxLength = 100
 func sanitizeUserLogInput(input string) string {
 	res := strings.NewReplacer("\n", " ", "\r", " ").Replace(input)
 	runes := []rune(res)
-	if len(runes) > loggingUserDataMaxLength {
-		res = string(runes[:loggingUserDataMaxLength])
-	}
-	return res
+	return string(runes[:min(len(runes), loggingUserDataMaxLength)])
 }

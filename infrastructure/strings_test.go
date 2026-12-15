@@ -30,6 +30,12 @@ func TestSanitizingUserLogInputOnMaxLength(t *testing.T) {
 	assert.NotContains(t, output, "\r")
 }
 
+func TestSanitizingUserLogInputKeepsExactlyMaxLengthInput(t *testing.T) {
+	input := strings.Repeat("x", loggingUserDataMaxLength)
+
+	assert.Equal(t, input, sanitizeUserLogInput(input))
+}
+
 func TestSanitizingUserLogInputKeepsValidUTF8WhenTruncating(t *testing.T) {
 	input := strings.Repeat("ä", 150)
 

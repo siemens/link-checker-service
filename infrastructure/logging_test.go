@@ -8,6 +8,7 @@ package infrastructure
 
 import (
 	"errors"
+	"os"
 	"testing"
 
 	"github.com/rs/zerolog"
@@ -33,4 +34,23 @@ func TestLevelFormatterFormatsNonStringValues(t *testing.T) {
 	format := levelFormatter()
 
 	assert.Equal(t, "ERROR", format(errors.New("error")))
+}
+
+func TestConsoleColorDisabledReadsTheEnvironment(t *testing.T) {
+	t.Setenv("GIN_DISABLE_CONSOLE_COLOR", "1")
+	assert.True(t, consoleColorDisabled(os.Getenv))
+
+	t.Setenv("GIN_DISABLE_CONSOLE_COLOR", "")
+	assert.False(t, consoleColorDisabled(os.Getenv))
+}
+
+func TestApplyConsoleColorSettingDisablesOnlyWhenRequested(t *testing.T) {
+	var calls int
+	disableColor := func() { calls++ }
+
+	applyConsoleColorSetting(false, disableColor)
+	assert.Equal(t, 0, calls)
+
+	applyConsoleColorSetting(true, disableColor)
+	assert.Equal(t, 1, calls)
 }
