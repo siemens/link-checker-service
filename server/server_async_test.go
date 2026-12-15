@@ -32,6 +32,12 @@ func setUpAlwaysOkServer(t *testing.T) Server {
 	return NewServerWithOptions(&Options{})
 }
 
+func TestRunServerReturnsErrorForAnInvalidBindAddress(t *testing.T) {
+	server := NewServerWithOptions(&Options{BindAddress: "invalid-address:99999"})
+
+	assert.Error(t, server.runServer())
+}
+
 func TestCheckURLsInParallelStopsTheDeadlineTimer(t *testing.T) {
 	server := setUpAlwaysOkServer(t)
 	var created *time.Timer

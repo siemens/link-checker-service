@@ -112,17 +112,18 @@ func (s *Server) Run() {
 	log.Info().Msgf("Go version: %s\n", runtime.Version())
 	log.Info().Msgf("GOMAXPROCS: %v", runtime.GOMAXPROCS(-1))
 	log.Info().Msgf("Instance ID: %v", infrastructure.GetInstanceId())
-	var err error
-	if s.options.BindAddress != "" {
-		// custom bind address, e.g. 0.0.0.0:4444
-		err = s.server.Run(s.options.BindAddress)
-	} else {
-		// default behavior: listen and serve on 0.0.0.0:${PORT:-8080}
-		err = s.server.Run()
-	}
-	if err != nil {
+	if err := s.runServer(); err != nil {
 		log.Fatal().Err(err).Msg("Could not start the server")
 	}
+}
+
+func (s *Server) runServer() error {
+	if s.options.BindAddress != "" {
+		// custom bind address, e.g. 0.0.0.0:4444
+		return s.server.Run(s.options.BindAddress)
+	}
+	// default behavior: listen and serve on 0.0.0.0:${PORT:-8080}
+	return s.server.Run()
 }
 
 func (s *Server) setupRoutes() {
